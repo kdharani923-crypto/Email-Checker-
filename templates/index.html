@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Email Risk Analyzer{% endblock %}
+
+{% block content %}
+<div class="hero-panel mb-4 fade-in">
+    <div class="row align-items-center g-4">
+        <div class="col-lg-8">
+            <div class="hero-badge">
+                <i class="fa-solid fa-shield-virus"></i> Rule-Based Phishing Defense Engine
+            </div>
+            <h1 class="display-6 fw-bold mb-3">Email Risk Analyzer</h1>
+            <p class="text-secondary mb-4" style="max-width: 650px;">
+                Analyze suspicious emails locally using domain inspection, lookalike character detection,
+                URL shortener checks, raw IP detection, attachment risk scanning, and transparent weighted scoring.
+                Your email content never leaves this machine.
+            </p>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{{ url_for('analyzer_page') }}" class="btn btn-cyber">
+                    <i class="fa-solid fa-magnifying-glass-chart me-2"></i>Analyze Email
+                </a>
+                <a href="{{ url_for('evaluation_page') }}" class="btn btn-cyber-outline">
+                    <i class="fa-solid fa-square-poll-vertical me-2"></i>Run Evaluation
+                </a>
+                <a href="{{ url_for('samples_page') }}" class="btn btn-cyber-outline">
+                    <i class="fa-solid fa-envelope-open-text me-2"></i>Browse 30 Practice Emails
+                </a>
+            </div>
+        </div>
+        <div class="col-lg-4 d-none d-lg-block">
+            <div class="p-3 rounded" style="background: rgba(7, 13, 27, 0.65); border: 1px solid rgba(56, 189, 248, 0.2);">
+                <div class="small text-uppercase text-info fw-bold mb-2">Scoring Thresholds</div>
+                <div class="d-flex justify-content-between align-items-center py-1 small">
+                    <span class="risk-badge risk-safe">SAFE</span>
+                    <span class="mono text-secondary">0 – {{ thresholds.safe_max }}</span>
+                </div>
+                <div class="d-flex justify-content-between align-items-center py-1 small">
+                    <span class="risk-badge risk-suspicious">SUSPICIOUS</span>
+                    <span class="mono text-secondary">{{ thresholds.safe_max + 1 }} – {{ thresholds.suspicious_max }}</span>
+                </div>
+                <div class="d-flex justify-content-between align-items-center py-1 small">
+                    <span class="risk-badge risk-high">HIGH RISK</span>
+                    <span class="mono text-secondary">{{ thresholds.suspicious_max + 1 }} – 100</span>
+                </div>
+                <hr class="border-secondary opacity-25 my-2">
+                <div class="small text-muted">
+                    Tracking <strong class="text-light">{{ brand_count }}</strong> official brands &amp;
+                    <strong class="text-light">{{ shortener_count }}</strong> link shorteners.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Stats Row -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="cyber-card cyber-card-hover stat-card">
+            <div>
+                <div class="stat-label">Total Analyzed</div>
+                <div class="stat-value">{{ stats.total }}</div>
+            </div>
+            <div class="stat-icon stat-icon-blue"><i class="fa-solid fa-envelope-circle-check"></i></div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="cyber-card cyber-card-hover stat-card">
+            <div>
+                <div class="stat-label">Safe Emails</div>
+                <div class="stat-value text-success">{{ stats.safe }}</div>
+            </div>
+            <div class="stat-icon stat-icon-safe"><i class="fa-solid fa-shield-check"></i></div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="cyber-card cyber-card-hover stat-card">
+            <div>
+                <div class="stat-label">Suspicious Emails</div>
+                <div class="stat-value text-warning">{{ stats.suspicious }}</div>
+            </div>
+            <div class="stat-icon stat-icon-suspicious"><i class="fa-solid fa-circle-exclamation"></i></div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="cyber-card cyber-card-hover stat-card">
+            <div>
+                <div class="stat-label">High-Risk Emails</div>
+                <div class="stat-value text-danger">{{ stats.high_risk }}</div>
+            </div>
+            <div class="stat-icon stat-icon-high"><i class="fa-solid fa-triangle-exclamation"></i></div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Recent Analysis History -->
+    <div class="col-lg-8">
+        <div class="cyber-card h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="mb-0 fw-bold"><i class="fa-solid fa-clock-rotate-left text-info me-2"></i>Recent Analysis History</h5>
+                <a href="{{ url_for('history_page') }}" class="small">View all <i class="fa-solid fa-arrow-right ms-1"></i></a>
+            </div>
+            {% if stats.recent %}
+            <div class="table-responsive">
+                <table class="table table-cyber">
+                    <thead>
+                        <tr>
+                            <th>Sender</th>
+                            <th>Subject</th>
+                            <th>Score</th>
+                            <th>Status</th>
+                            <th>Time</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in stats.recent %}
+                        <tr>
+                            <td class="mono small text-secondary">{{ item.sender_domain or item.sender_email or '—' }}</td>
+                            <td class="text-truncate" style="max-width: 220px;">{{ item.subject }}</td>
+                            <td class="fw-bold">{{ item.score }}/100</td>
+                            <td>
+                                {% if item.classification == 'HIGH RISK' %}
+                                    <span class="risk-badge risk-high">HIGH RISK</span>
+                                {% elif item.classification == 'SUSPICIOUS' %}
+                                    <span class="risk-badge risk-suspicious">SUSPICIOUS</span>
+                                {% else %}
+                                    <span class="risk-badge risk-safe">SAFE</span>
+                                {% endif %}
+                            </td>
+                            <td class="small text-muted text-nowrap">{{ item.analyzed_at }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center py-5 text-secondary">
+                <i class="fa-solid fa-inbox fa-2x mb-3 opacity-50"></i>
+                <p class="mb-3">No emails analyzed yet. Start by inspecting a custom email or testing the sample datasets.</p>
+                <a href="{{ url_for('analyzer_page') }}" class="btn btn-cyber btn-sm">Analyze Your First Email</a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Quick Checks Overview -->
+    <div class="col-lg-4">
+        <div class="cyber-card h-100">
+            <h5 class="fw-bold mb-3"><i class="fa-solid fa-list-check text-info me-2"></i>Key Detection Checks</h5>
+            <ul class="list-unstyled small text-secondary mb-3">
+                <li class="mb-2"><i class="fa-solid fa-check text-info me-2"></i>Urgent or threatening language</li>
+                <li class="mb-2"><i class="fa-solid fa-check text-info me-2"></i>Password, OTP, PIN &amp; card requests</li>
+                <li class="mb-2"><i class="fa-solid fa-check text-info me-2"></i>Risky attachments &amp; macro lures</li>
+                <li class="mb-2"><i class="fa-solid fa-check text-info me-2"></i>Lookalike &amp; brand-in-subdomain domains</li>
+                <li class="mb-2"><i class="fa-solid fa-check text-info me-2"></i>Link shorteners &amp; raw IP URLs</li>
+                <li class="mb-2"><i class="fa-solid fa-check text-info me-2"></i>Sender vs link domain mismatches</li>
+                <li class="mb-2"><i class="fa-solid fa-check text-info me-2"></i>Gift-card &amp; task scams without links</li>
+            </ul>
+            <div class="notice-banner">
+                <i class="fa-solid fa-circle-info me-1"></i>
+                <strong>Note:</strong> Risk scores are indicators, not proof of phishing or guaranteed safety.
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

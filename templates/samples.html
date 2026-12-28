@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Practice Emails (30){% endblock %}
+
+{% block content %}
+<div class="page-header d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3">
+    <div>
+        <h1 class="page-title"><i class="fa-solid fa-envelope-open-text text-info me-2"></i>Practice Sample Emails (30)</h1>
+        <p class="page-subtitle">
+            Loaded directly from <code>practice_emails.csv</code>. Expected labels and reasons are hidden so you can test the analyzer honestly.
+        </p>
+    </div>
+    <div class="d-flex gap-2">
+        <input type="text" id="sampleSearch" class="form-control form-control-sm" placeholder="Filter by sender or subject..." style="min-width: 220px;">
+        <button id="runAllBtn" class="btn btn-cyber btn-sm text-nowrap" onclick="analyzeAllSamples('practice')">
+            <i class="fa-solid fa-play me-1"></i>Analyze All 30
+        </button>
+    </div>
+</div>
+
+<div class="row g-3">
+    {% for s in samples %}
+    <div class="col-lg-6 sample-item" data-search="{{ s.id }} {{ s.sender }} {{ s.subject }} {{ s.body }}">
+        <div class="cyber-card cyber-card-hover h-100 d-flex flex-column">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                <div>
+                    <span class="badge bg-primary bg-opacity-25 text-info border border-info border-opacity-25 mono me-2">#{{ s.id }}</span>
+                    <span class="fw-bold">{{ s.subject }}</span>
+                </div>
+                {% if s.attachment %}
+                <span class="badge bg-dark border border-warning text-warning mono small">
+                    <i class="fa-solid fa-paperclip me-1"></i>{{ s.attachment }}
+                </span>
+                {% endif %}
+            </div>
+            <div class="small text-muted mb-2">
+                <i class="fa-solid fa-user me-1"></i>From: <span class="mono text-info">{{ s.sender }}</span>
+            </div>
+            <p class="small text-secondary mb-3 flex-grow-1" style="white-space: pre-wrap;">{{ s.body }}</p>
+            <div class="d-flex gap-2">
+                <button type="button"
+                        class="btn btn-cyber-outline btn-sm js-analyze-sample"
+                        data-source="practice"
+                        data-target="sample-result-{{ s.id }}"
+                        data-sender="{{ s.sender }}"
+                        data-subject="{{ s.subject }}"
+                        data-body="{{ s.body }}"
+                        data-attachment="{{ s.attachment }}">
+                    <i class="fa-solid fa-shield-halved me-1"></i>Analyze Email
+                </button>
+            </div>
+            <div id="sample-result-{{ s.id }}"></div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+{% block title %}Email Analyzer{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title"><i class="fa-solid fa-magnifying-glass-chart text-info me-2"></i>Email Analyzer</h1>
+    <p class="page-subtitle">Enter email details or paste a complete raw email. All analysis runs offline on this machine.</p>
+</div>
+
+<div class="row g-4">
+    <!-- Input Form -->
+    <div class="col-lg-6">
+        <div class="cyber-card">
+            <ul class="nav nav-pills mb-3" id="inputModeTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="structured-tab" data-bs-toggle="pill" data-bs-target="#structuredPane" type="button">
+                        <i class="fa-solid fa-table-list me-1"></i> Structured Fields
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="raw-tab" data-bs-toggle="pill" data-bs-target="#rawPane" type="button">
+                        <i class="fa-solid fa-paste me-1"></i> Paste Full Email
+                    </button>
+                </li>
+            </ul>
+
+            <form method="POST" action="{{ url_for('analyzer_page') }}">
+                <div class="tab-content">
+                    <div class="tab-pane fade show active" id="structuredPane">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label" for="sender_name">Sender Display Name</label>
+                                <input type="text" class="form-control" id="sender_name" name="sender_name"
+                                       value="{{ form_data.sender_name }}" placeholder="e.g. Example Bank Security">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="sender_email">Sender Email / Domain</label>
+                                <input type="text" class="form-control mono" id="sender_email" name="sender_email"
+                                       value="{{ form_data.sender_email }}" placeholder="alerts@examplebank.example">
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label" for="subject">Email Subject</label>
+                                <input type="text" class="form-control" id="subject" name="subject"
+                                       value="{{ form_data.subject }}" placeholder="e.g. Account verification required">
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label" for="body">Email Body</label>
+                                <textarea class="form-control" id="body" name="body" rows="7"
+                                          placeholder="Paste the email message body here...">{{ form_data.body }}</textarea>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label" for="attachment">Attachment Filename (optional)</label>
+                                <input type="text" class="form-control mono" id="attachment" name="attachment"
+                                       value="{{ form_data.attachment }}" placeholder="e.g. invoice.zip or offer_letter.docm">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="tab-pane fade" id="rawPane">
+                        <div class="mb-2">
+                            <label class="form-label" for="raw_email">Paste Complete Raw Email (Headers + Body)</label>
+                            <textarea class="form-control mono" id="raw_email" name="raw_email" rows="13"
+                                      placeholder="From: QuickPay Rewards &lt;rewards@quickpay-offers.example&gt;&#10;Subject: You won Rs 4,999 cashback!&#10;&#10;Enter your UPI PIN to claim: https://lnk.example/cB7x">{{ form_data.raw_email }}</textarea>
+                        </div>
+                        <div class="small text-muted">
+                            <i class="fa-solid fa-circle-info me-1"></i>
+                            Headers like <code>From:</code> and <code>Subject:</code> are parsed automatically using Python's <code>email</code> library.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2 mt-4">
+                    <button type="submit" class="btn btn-cyber">
+                        <i class="fa-solid fa-shield-halved me-2"></i>Analyze Email
+                    </button>
+                    <a href="{{ url_for('analyzer_page') }}" class="btn btn-cyber-outline">
+                        <i class="fa-solid fa-rotate-left me-1"></i>Reset
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Results Column -->
+    <div class="col-lg-6">
+        {% if result %}
+        <div class="cyber-card mb-3 fade-in">
+            <div class="row align-items-center g-3">
+                <div class="col-sm-4 text-center">
+                    {% set circle_cls = 'high' if result.classification == 'HIGH RISK' else ('suspicious' if result.classification == 'SUSPICIOUS' else 'safe') %}
+                    <div class="score-circle {{ circle_cls }}">
+                        <span class="score-number">{{ result.score }}</span>
+                        <span class="score-max">/ 100</span>
+                    </div>
+                </div>
+                <div class="col-sm-8">
+                    <div class="mb-2">
+                        {% if result.classification == 'HIGH RISK' %}
+                            <span class="risk-badge risk-high fs-6"><i class="fa-solid fa-triangle-exclamation"></i> HIGH RISK</span>
+                        {% elif result.classification == 'SUSPICIOUS' %}
+                            <span class="risk-badge risk-suspicious fs-6"><i class="fa-solid fa-circle-exclamation"></i> SUSPICIOUS</span>
+                        {% else %}
+                            <span class="risk-badge risk-safe fs-6"><i class="fa-solid fa-shield-check"></i> SAFE</span>
+                        {% endif %}
+                        <span class="small text-muted ms-2">eval: <code class="text-info">{{ result.eval_label }}</code></span>
+                    </div>
+                    <p class="small text-secondary mb-2">{{ result.summary_explanation }}</p>
+                    <div class="p-2 rounded small" style="background: rgba(7, 13, 27, 0.7); border: 1px solid rgba(56, 189, 248, 0.16);">
+                        <strong class="text-info"><i class="fa-solid fa-lightbulb me-1"></i>Recommended Action:</strong>
+                        <span class="text-light">{{ result.recommended_action }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sender Domain Card -->
+        <div class="cyber-card mb-3">
+            <h6 class="fw-bold mb-2"><i class="fa-solid fa-at text-info me-2"></i>Sender Domain Information</h6>
+            <div class="row g-2 small">
+                <div class="col-6">
+                    <span class="text-muted">Domain:</span>
+                    <div class="mono text-light">{{ result.sender_info.hostname or 'Not provided' }}</div>
+                </div>
+                <div class="col-6">
+                    <span class="text-muted">Registered Domain:</span>
+                    <div class="mono text-light">{{ result.sender_info.registered_domain or '—' }}</div>
+                </div>
+                <div class="col-12 mt-2">
+                    {% if result.sender_info.is_official %}
+                        <span class="risk-badge risk-safe"><i class="fa-solid fa-badge-check"></i> Official domain for {{ result.sender_info.matched_official_brand }}</span>
+                    {% elif result.sender_info.lookalike_of %}
+                        <span class="risk-badge risk-high"><i class="fa-solid fa-clone"></i> Lookalike of {{ result.sender_info.lookalike_of }}</span>
+                    {% elif result.sender_info.brand_in_subdomain %}
+                        <span class="risk-badge risk-high"><i class="fa-solid fa-sitemap"></i> Brand in subdomain ({{ result.sender_info.brand_in_subdomain }})</span>
+                    {% elif result.sender_info.impersonated_brand %}
+                        <span class="risk-badge risk-high"><i class="fa-solid fa-user-secret"></i> Impersonates {{ result.sender_info.impersonated_brand }}</span>
+                    {% elif result.sender_info.hostname %}
+                        <span class="risk-badge risk-suspicious"><i class="fa-solid fa-circle-question"></i> External / unrecognized domain</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Triggered Warning Signs -->
+        <div class="cyber-card mb-3">
+            <h6 class="fw-bold mb-3">
+                <i class="fa-solid fa-triangle-exclamation text-warning me-2"></i>Detected Warning Signs ({{ result.findings | length }})
+            </h6>
+            {% if result.findings %}
+                {% for f in result.findings %}
+                <div class="finding-item sev-{{ f.severity }}">
+                    <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                        <strong class="small">{{ f.title }}</strong>
+                        <span class="badge bg-dark border border-info text-info mono">+{{ f.points }} pts</span>
+                    </div>
+                    <div class="small text-secondary">{{ f.detail }}</div>
+                    {% if f.evidence %}
+                    <div class="small mt-1 text-muted">Evidence: <code class="text-info">{{ f.evidence }}</code></div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="notice-banner">
+                    <i class="fa-solid fa-shield-check me-1"></i>
+                    No warning signs matched our current rules. Do not treat this alone as proof the email is safe.
+                </div>
+            {% endif %}
+        </div>
+
+        <!-- Extracted URLs -->
+        <div class="cyber-card">
+            <h6 class="fw-bold mb-3"><i class="fa-solid fa-link text-info me-2"></i>Extracted URLs ({{ result.urls | length }})</h6>
+            {% if result.urls %}
+                <div class="small text-muted mb-2">
+                    <i class="fa-solid fa-ban text-danger me-1"></i> Links are displayed as plain text only and are never visited.
+                </div>
+                {% for u in result.urls %}
+                <div class="p-2 mb-2 rounded" style="background: rgba(7, 13, 27, 0.72); border: 1px solid rgba(56, 189, 248, 0.16);">
+                    <div class="mono small text-break {% if u.is_suspicious %}text-warning{% else %}text-light{% endif %}">{{ u.url }}</div>
+                    <div class="d-flex flex-wrap gap-2 mt-1 small">
+                        <span class="text-muted">Host: <code class="text-info">{{ u.hostname }}</code></span>
+                        <span class="text-muted">Registered: <code class="text-info">{{ u.registered_domain }}</code></span>
+                        {% if u.is_shortener %}<span class="risk-badge risk-suspicious">Shortener</span>{% endif %}
+                        {% if u.is_ip %}<span class="risk-badge risk-high">Raw IP</span>{% endif %}
+                        {% if u.is_official %}<span class="risk-badge risk-safe">Official: {{ u.matched_brand }}</span>{% endif %}
+                        {% for flag in u.flags %}
+                            {% if flag not in ['Link Shortener', 'Raw IP URL'] %}
+                                <span class="risk-badge risk-high">{{ flag }}</span>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <p class="small text-muted mb-0">No HTTP/HTTPS links detected in this email.</p>
+            {% endif %}
+        </div>
+        {% else %}
+        <div class="cyber-card text-center py-5">
+            <i class="fa-solid fa-shield-halved fa-3x text-info opacity-50 mb-3"></i>
+            <h5 class="fw-bold">Ready to Analyze</h5>
+            <p class="text-secondary small mx-auto" style="max-width: 380px;">
+                Submit an email on the left to inspect sender domains, lookalike characters, URL shorteners,
+                raw IP links, credential requests, and risky attachments.
+            </p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

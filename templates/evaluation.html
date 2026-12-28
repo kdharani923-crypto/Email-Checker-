@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% block title %}Evaluation Dashboard{% endblock %}
+
+{% block content %}
+<div class="page-header d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3">
+    <div>
+        <h1 class="page-title"><i class="fa-solid fa-square-poll-vertical text-info me-2"></i>Evaluation Dashboard</h1>
+        <p class="page-subtitle">
+            Real evaluation executed live using the original unmodified <code>evaluate.py</code> helper.
+        </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{{ url_for('evaluation_page', dataset='practice', run='1') }}"
+           class="btn btn-sm {% if dataset == 'practice' %}btn-cyber{% else %}btn-cyber-outline{% endif %}">
+            <i class="fa-solid fa-flask me-1"></i>Practice (30)
+        </a>
+        <a href="{{ url_for('evaluation_page', dataset='submission', run='1') }}"
+           class="btn btn-sm {% if dataset == 'submission' %}btn-cyber{% else %}btn-cyber-outline{% endif %}">
+            <i class="fa-solid fa-folder-open me-1"></i>Submission (10)
+        </a>
+        <a href="{{ url_for('export_evaluation_csv', dataset=dataset) }}" class="btn btn-cyber-outline btn-sm">
+            <i class="fa-solid fa-download me-1"></i>Export CSV (id, label)
+        </a>
+    </div>
+</div>
+
+{% if eval_result and not eval_result.error %}
+<!-- KPI Row -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="cyber-card text-center">
+            <div class="stat-label">Accuracy</div>
+            <div class="stat-value text-info">{{ eval_result.accuracy }}%</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="cyber-card text-center">
+            <div class="stat-label">Precision</div>
+            <div class="stat-value text-primary">{{ eval_result.precision }}%</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="cyber-card text-center">
+            <div class="stat-label">Recall</div>
+            <div class="stat-value text-success">{{ eval_result.recall }}%</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="cyber-card text-center">
+            <div class="stat-label">F1 Score</div>
+            <div class="stat-value text-light">{{ eval_result.f1 }}%</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <!-- Binary Confusion Matrix -->
+    <div class="col-lg-6">
+        <div class="cyber-card h-100">
+            <h5 class="fw-bold mb-3"><i class="fa-solid fa-table-cells text-info me-2"></i>Confusion Matrix (Binary)</h5>
+            <p class="small text-secondary mb-3">
+                Predicted <code>Low</code> (SAFE) vs <code>Medium/High</code> (SUSPICIOUS / HIGH RISK).
+            </p>
+            <div class="row g-2">
+                <div class="col-6">
+                    <div class="cm-cell cm-good">
+                        <div class="small text-muted">True Negatives (TN)</div>
+                        <div class="cm-value text-success">{{ eval_result.tn }}</div>
+                        <div class="small text-secondary">Safe → Low</div>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div class="cm-cell cm-bad">
+                        <div class="small text-muted">False Positives (FP)</div>
+                        <div class="cm-value text-danger">{{ eval_result.fp }}</div>
+                        <div class="small text-secondary">Safe → Medium/High</div>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div class="cm-cell cm-bad">
+                        <div class="small text-muted">False Negatives (FN)</div>
+                        <div class="cm-value text-danger">{{ eval_result.fn }}</div>
+                        <div class="small text-secondary">Suspicious → Low</div>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div class="cm-cell cm-good">
+                        <div class="small text-muted">True Positives (TP)</div>
+                        <div class="cm-value text-success">{{ eval_result.tp }}</div>
+                        <div class="small text-secondary">Suspicious → Medium/High</div>
+                    </div>
+                </div>
+            </div>
+            <div class="notice-banner mt-3">
+                <div><strong>False positive:</strong> A safe email incorrectly identified as suspicious.</div>
+                <div><strong>False negative:</strong> A suspicious email incorrectly identified as safe.</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Original evaluate.py Output -->
+    <div class="col-lg-6">
+        <div class="cyber-card h-100 d-flex flex-column">
+            <h5 class="fw-bold mb-2">
+                <i class="fa-solid fa-terminal text-info me-2"></i>Original <code>evaluate.py</code> Output
+            </h5>
+            <p class="small text-secondary mb-3">
+                Generated <code>{{ eval_result.csv_filename }}</code> and compared against <strong>{{ eval_result.dataset_name }}</strong>.
+            </p>
+            <pre class="terminal-box flex-grow-1">{{ eval_result.evaluate_py_output }}</pre>
+        </div>
+    </div>
+</div>
+
+<!-- Detailed Per-Email Results Table -->
+<div class="cyber-card mb-4">
+    <h5 class="fw-bold mb-3"><i class="fa-solid fa-list text-info me-2"></i>Detailed Predictions — {{ eval_result.dataset_name }}</h5>
+    <div class="table-responsive">
+        <table class="table table-cyber">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Subject</th>
+                    <th>Expected</th>
+                    <th>Score</th>
+                    <th>Predicted</th>
+                    <th>Eval Label</th>
+                    <th>Result</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in eval_result.predictions %}
+                <tr>
+                    <td class="mono">{{ p.id }}</td>
+                    <td class="text-truncate" style="max-width: 280px;">{{ p.subject }}</td>
+                    <td>
+                        {% if p.expected == 'safe' %}
+                            <span class="risk-badge risk-safe">safe</span>
+                        {% else %}
+                            <span class="risk-badge risk-suspicious">suspicious</span>
+                        {% endif %}
+                    </td>
+                    <td class="fw-bold">{{ p.score }}</td>
+                    <td>
+                        {% if p.classification == 'HIGH RISK' %}
+                            <span class="risk-badge risk-high">HIGH RISK</span>
+                        {% elif p.classification == 'SUSPICIOUS' %}
+                            <span class="risk-badge risk-suspicious">SUSPICIOUS</span>
+                        {% else %}
+                            <span class="risk-badge risk-safe">SAFE</span>
+                        {% endif %}
+                    </td>
+                    <td class="mono text-info">{{ p.eval_label }}</td>
+                    <td>
+                        {% if p.correct %}
+                            <span class="text-success fw-bold"><i class="fa-solid fa-check"></i> Match</span>
+                        {% else %}
+                            <span class="text-danger fw-bold"><i class="fa-solid fa-xmark"></i> Miss</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Configurable Rule Weights Reference -->
+<div class="cyber-card">
+    <h5 class="fw-bold mb-3"><i class="fa-solid fa-sliders text-info me-2"></i>Transparent Rule Weights (<code>config.py</code>)</h5>
+    <div class="row g-2 small">
+        {% for rule, pts in weights.items() %}
+        <div class="col-6 col-md-4 col-lg-3">
+            <div class="d-flex justify-content-between p-2 rounded" style="background: rgba(7, 13, 27, 0.65); border: 1px solid rgba(56, 189, 248, 0.12);">
+                <span class="mono text-secondary">{{ rule }}</span>
+                <span class="text-info fw-bold">+{{ pts }}</span>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+{% endblock %}
